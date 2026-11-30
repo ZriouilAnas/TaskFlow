@@ -1,14 +1,16 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { COULEURS } from '../styles/couleurs';
+import { Pressable } from 'react-native';
 
 export interface TacheCardProps {
   titre: string;
   categorie: string;
   terminee: boolean;
+  onSupprimer: () => void;
 }
 
-export default function TacheCard({ titre, categorie, terminee }: TacheCardProps) {
+export default function TacheCard({ titre, categorie, terminee, onSupprimer }: TacheCardProps) {
   return (
     <View style={terminee ? styles.carteTerminee : styles.carte}>
       <View style={styles.entete}>
@@ -19,10 +21,16 @@ export default function TacheCard({ titre, categorie, terminee }: TacheCardProps
           {terminee ? '✓ terminée' : '○ A faire'}
         </Text>
       </View>
+    <View style={styles.leftContainer}>
+  <View style={styles.badge}>
+    <Text style={styles.badgeTexte}>{categorie}</Text>
+  </View>
 
-      <View style={styles.badge}>
-        <Text style={styles.badgeTexte}>{categorie}</Text>
-      </View>
+   <Pressable onPress={onSupprimer} hitSlop={10}>
+            <Text style={styles.supprimer}>Supprimer</Text>
+          </Pressable>
+</View>
+      
     </View>
   );
 }
@@ -100,4 +108,14 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: COULEURS.primaire,
   },
+ leftContainer: {
+  flexDirection: 'column',
+  alignItems: 'flex-start',
+  gap: 6,
+},
+supprimer: {
+  fontSize: 12,
+  color: 'red',
+  padding : 6
+},
 });
