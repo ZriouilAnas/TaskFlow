@@ -10,7 +10,12 @@ import {
 } from 'react-native';
 import TacheCard from '../components/TacheCard';
 import { COULEURS } from '../styles/couleurs';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { AccueilStackParamList } from '../navigation/AccueilStack';
 
+
+type NavigationProp = NativeStackNavigationProp<AccueilStackParamList, 'Accueil'>;
 export interface Tache {
   id: string;
   titre: string;
@@ -42,38 +47,45 @@ export default function AccueilScreen() {
     );
   };
 
+
+  const navigation = useNavigation<NavigationProp>();
+
   return (
     <SafeAreaView style={styles.ecran}>
       <View style={styles.entete}>
         <Text style={styles.titreApp}>TaskFlow</Text>
         <Text style={styles.sousTitre}>Organisez vos tâches du quotidien</Text>
       </View>
-
-      <ScrollView
-        style={styles.liste}
-        contentContainerStyle={styles.contenuListe}
-        showsVerticalScrollIndicator={false}
-      >
+    <Pressable onPress={() => navigation.navigate('Ajouter')} style={{ padding: 10, backgroundColor: COULEURS.accent, borderRadius: 8, marginHorizontal: 20, marginBottom: 10 }}>
+      <Text>Ajouter une tâche</Text>
+    </Pressable>
+      
          <FlatList
+         style={styles.liste}
+      contentContainerStyle={styles.contenuListe}
       data={taches}
       keyExtractor={item => item.id}
       renderItem={({ item }) => (
-         <Pressable onPress={() => basculerTache(item.id)}>
+         <Pressable onPress={() =>
+              navigation.navigate('Detail', {
+                id: item.id,
+                titre: item.titre,
+                categorie: item.categorie,
+                terminee: item.terminee,
+                
+              })
+            }>
           <TacheCard
             titre={item.titre}
             categorie={item.categorie}
             terminee={item.terminee}
             onSupprimer={() => supprimerTache(item.id)}
-
+            
           />
           </Pressable>
         )}
     />
 
-
-
-       
-      </ScrollView>
     </SafeAreaView>
   );
 }
