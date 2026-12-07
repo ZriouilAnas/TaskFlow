@@ -7,7 +7,9 @@ export interface TacheCardProps {
   titre: string;
   categorie: string;
   terminee: boolean;
+  priorite: string;
   onSupprimer: () => void;
+ 
 }
 
 export default function TacheCard({ titre, categorie, terminee, onSupprimer }: TacheCardProps) {
@@ -29,6 +31,7 @@ export default function TacheCard({ titre, categorie, terminee, onSupprimer }: T
    <Pressable onPress={onSupprimer} hitSlop={10}>
             <Text style={styles.supprimer}>Supprimer</Text>
           </Pressable>
+        
 </View>
       
     </View>
@@ -117,5 +120,10 @@ supprimer: {
   fontSize: 12,
   color: 'red',
   padding : 6
+},
+modifier: {
+  fontSize: 12,
+  color: COULEURS.accent,
+  padding: 6
 },
 });

@@ -8,14 +8,20 @@ type DetailScreenProps = {
     params?: {
       titre?: string;
       categorie?: string;
+      description?: string;
       terminee?: boolean;
+      priorite?: string;
     };
   };
 };
 
 export default function DetailScreen({ route, navigation }: DetailScreenProps) {
   const tache = route.params;
-
+  const onModifier = () => {
+    navigation.navigate('Modifier', {
+      tache: tache,
+    });
+  };
   return (
     <SafeAreaView style={styles.ecran}>
       <View style={styles.contenu}>
@@ -28,13 +34,22 @@ export default function DetailScreen({ route, navigation }: DetailScreenProps) {
           <Text style={styles.label}>Catégorie</Text>
           <Text style={styles.valeur}>{tache?.categorie ?? '-'}</Text>
           
+          <Text style={styles.label}>Description</Text>
+          <Text style={styles.valeur}>{tache?.description ?? '-'}</Text>
          
           <Text style={styles.label}>Statut</Text>
           <Text style={styles.valeur}>
             {tache?.terminee ? 'Terminée' : 'À faire'}
           </Text>
+          <Text style={styles.label}>Priorité</Text>
+          <Text style={styles.valeur}>{tache?.priorite ?? '-'}</Text>
+          
         </View>
-
+        <Pressable style={styles.bouton} onPress={onModifier}>
+            <Text style={styles.texteBouton}>
+              Modifier
+            </Text>
+          </Pressable>
        
       </View>
     </SafeAreaView>

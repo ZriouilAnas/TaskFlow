@@ -7,34 +7,52 @@ import {
   SafeAreaView,
   Pressable,
   Alert,
+  Switch
 } from 'react-native';
 import { COULEURS } from '../styles/couleurs';
+import { creerTache } from '../services/api';
 
 export default function AjouterScreen() {
   const [titre, setTitre] = useState('');
+  const [description, setDescription] = useState('');
   const [categorie, setCategorie] = useState('');
+  const [terminee, setTerminee] = useState(false);
+  const [priorite, setPriorite] = useState('');
 
-  const ajouterTache = () => {
-    if (!titre.trim() || !categorie.trim()) {
-      Alert.alert('Erreur', 'Veuillez remplir tous les champs.');
-      return;
-    }
 
-    Alert.alert('Succès', 'Tâche ajoutée.');
-    setTitre('');
-    setCategorie('');
-  };
-
+  const ajouterTache = async () => {
+      try {
+        await creerTache({
+          titre: titre,
+          description: description,
+          categorie_id: categorie,
+          terminee: terminee,
+          priorite: priorite,
+        });
+  
+        Alert.alert('Succès', 'La tâche a été ajoutée avec succès !');
+        navigation.back(); // Retour à l'écran précédent après l'ajout
+      } catch (error) {
+        console.log(error);
+      }
+    };
   return (
     <SafeAreaView style={styles.ecran}>
       <View style={styles.contenu}>
         <Text style={styles.titre}>Ajouter une tâche</Text>
 
-        <TextInput
+          <TextInput
+            style={styles.champ}
+            placeholder="Titre"
+            value={titre}
+            onChangeText={setTitre}
+          />
+
+         <TextInput
           style={styles.champ}
-          placeholder="Titre"
-          value={titre}
-          onChangeText={setTitre}
+          placeholder="Description"
+          value={description}
+          onChangeText={setDescription}
         />
 
         <TextInput
@@ -42,6 +60,28 @@ export default function AjouterScreen() {
           placeholder="Catégorie"
           value={categorie}
           onChangeText={setCategorie}
+        />
+
+       <View style={{
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  }}>
+    <Text>{terminee ? 'Terminé' : 'Non terminé'}</Text>
+
+    <Switch
+      value={terminee}
+      onValueChange={setTerminee}
+      trackColor={{ false: '#ccc', true: '#4CAF50' }}
+      thumbColor="#fff"
+    />
+  </View>
+
+        <TextInput
+          style={styles.champ}
+          placeholder="Priorité"
+          value={priorite}
+          onChangeText={setPriorite}
         />
 
         <Pressable style={styles.bouton} onPress={ajouterTache}>
