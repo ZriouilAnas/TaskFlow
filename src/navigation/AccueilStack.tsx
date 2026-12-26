@@ -1,21 +1,25 @@
-import React from 'react';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
 
-import AccueilScreen from '../screens/AccueilScreen';
-import AjouterScreen from '../screens/AjouterScreen';
-import DetailScreen from '../screens/DetailScreen';
-import ModifierScreen from '@/screens/ModiferScreen';
+import ModifierScreen from "@/screens/ModiferScreen";
+import AccueilScreen from "../screens/AccueilScreen";
+import AjouterScreen from "../screens/AjouterScreen";
+import DetailScreen from "../screens/DetailScreen";
 
 export type AccueilStackParamList = {
   Accueil: undefined;
   Ajouter: undefined;
   Detail: {
     id: string;
-    titre: string;
-    categorie: string;
-    description: string;
-    terminee: boolean;
-    priorite: string;
+    titre?: string;
+    categorie?: string;
+    description?: string;
+    terminee?: boolean;
+    priorite?: string;
+    lieu?: string | null;
+    latitude?: number | string | null;
+    longitude?: number | string | null;
+    date_echeance?: string | null;
+    photo?: string | null;
   };
   Modifier: {
     tache: {
@@ -25,6 +29,11 @@ export type AccueilStackParamList = {
       categorie: string;
       terminee: boolean;
       priorite: string;
+      lieu?: string | null;
+      latitude?: number | string | null;
+      longitude?: number | string | null;
+      date_echeance?: string | null;
+      photo?: string | null;
     };
   };
 };
@@ -37,22 +46,22 @@ export default function AccueilStack() {
       <Stack.Screen
         name="Accueil"
         component={AccueilScreen}
-        options={{ title: 'Tâches' }}
+        options={{ title: "Tâches" }}
       />
       <Stack.Screen
         name="Ajouter"
         component={AjouterScreen}
-        options={{ title: 'Ajouter une tâche' }}
+        options={{ title: "Ajouter une tâche" }}
       />
       <Stack.Screen
         name="Detail"
         component={DetailScreen}
-        options={{ title: 'Détail' }}
+        options={{ title: "Détail" }}
       />
       <Stack.Screen
         name="Modifier"
         component={ModifierScreen}
-        options={{ title: 'Modifier la tâche' }}
+        options={{ title: "Modifier la tâche" }}
       />
     </Stack.Navigator>
   );

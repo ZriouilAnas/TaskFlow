@@ -1,17 +1,20 @@
-import React from 'react';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import type { NavigatorScreenParams } from "@react-navigation/native";
 
-import AccueilStack from './AccueilStack';
-import ProfilScreen from '../screens/ProfilScreen';
+import usePushNotifications from "../hooks/usePushNotifications";
+import ProfilScreen from "../screens/ProfilScreen";
+import AccueilStack, { type AccueilStackParamList } from "./AccueilStack";
 
 export type AppTabParamList = {
-  Tâches: undefined;
+  Tâches: NavigatorScreenParams<AccueilStackParamList>;
   Profil: undefined;
 };
 
 const Tab = createBottomTabNavigator<AppTabParamList>();
 
 export default function AppNavigator() {
+  //useOuvertureNotification();
+  usePushNotifications();
   return (
     <Tab.Navigator>
       <Tab.Screen
@@ -19,10 +22,7 @@ export default function AppNavigator() {
         component={AccueilStack}
         options={{ headerShown: false }}
       />
-      <Tab.Screen
-        name="Profil"
-        component={ProfilScreen}
-      />
+      <Tab.Screen name="Profil" component={ProfilScreen} />
     </Tab.Navigator>
   );
 }
