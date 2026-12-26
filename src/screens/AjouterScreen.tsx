@@ -1,10 +1,13 @@
 import { useNavigation } from "@react-navigation/native";
+import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
+import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
 import { useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Image,
   Modal,
   Pressable,
   SafeAreaView,
@@ -15,9 +18,13 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { creerTache, getCategories } from "../services/api";
+import { creerTache, envoyerPhotoTache, getCategories } from "../services/api";
 import { planifierRappel } from "../services/notifications";
-import { demanderPermissionPosition } from "../services/permissions";
+import {
+  demanderPermissionCamera,
+  demanderPermissionGalerie,
+  demanderPermissionPosition,
+} from "../services/permissions";
 import { COULEURS } from "../styles/couleurs";
 
 interface Coordonnees {
@@ -118,6 +125,9 @@ export default function AjouterScreen() {
   const [lieu, setLieu] = useState("");
   const [position, setPosition] = useState<Coordonnees | null>(null);
   const [chargementLieu, setChargementLieu] = useState(false);
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [chargementPhoto, setChargementPhoto] = useState(false);
+  const [enregistrement, setEnregistrement] = useState(false);
 
   const handleOpenCategories = async () => {
     setVisible(true);
@@ -161,6 +171,64 @@ export default function AjouterScreen() {
     }
   };
 
+  const selectionnerPhoto = async (source: "camera" | "galerie") => {
+    try {
+      const accorde =
+        source === "camera"
+          ? await demanderPermissionCamera()
+          : await demanderPermissionGalerie();
+      if (!accorde) {
+        return;
+      }
+
+      const options: ImagePicker.ImagePickerOptions = {
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        quality: 0.7,
+      };
+
+      const resultat =
+        source === "camera"
+          ? await ImagePicker.launchCameraAsync(options)
+          : await ImagePicker.launchImageLibraryAsync(options);
+
+      if (resultat.canceled || !resultat.assets?.[0]?.uri) {
+        return;
+      }
+
+      setChargementPhoto(true);
+      const contexte = ImageManipulator.manipulate(
+        resultat.assets[0].uri,
+      ).resize({ width: 1280 });
+      const imageRef = await contexte.renderAsync();
+      const imageCompressee = await imageRef.saveAsync({
+        compress: 0.7,
+        format: SaveFormat.JPEG,
+      });
+
+      setPhotoUri(imageCompressee.uri);
+    } catch (error) {
+      console.log("Erreur sélection photo:", error);
+      Alert.alert("Erreur", "Impossible de sélectionner ou compresser la photo.");
+    } finally {
+      setChargementPhoto(false);
+    }
+  };
+
+  const ouvrirChoixPhoto = () => {
+    Alert.alert("Ajouter une photo", "Choisissez une source", [
+      {
+        text: "📷 Prendre une photo",
+        onPress: () => selectionnerPhoto("camera"),
+      },
+      {
+        text: "🖼️ Choisir une photo",
+        onPress: () => selectionnerPhoto("galerie"),
+      },
+      { text: "Annuler", style: "cancel" },
+    ]);
+  };
+
   const ajouterTache = async () => {
     const echeanceSaisie = echeance.trim();
     const dateEcheance = echeanceSaisie ? parserEcheance(echeanceSaisie) : null;
@@ -174,6 +242,7 @@ export default function AjouterScreen() {
     }
 
     try {
+      setEnregistrement(true);
       const dateEcheanceIso = dateEcheance
         ? dateEcheance.toISOString()
         : undefined;
@@ -191,9 +260,10 @@ export default function AjouterScreen() {
           : {}),
       });
 
+      const tacheCreee = reponse?.tache ?? reponse;
+      const tacheId = tacheCreee?.id ?? reponse?.insertId;
+
       if (dateEcheanceIso) {
-        const tacheCreee = reponse?.tache ?? reponse;
-        const tacheId = tacheCreee?.id ?? reponse?.insertId;
         try {
           await planifierRappel({
             id: tacheId,
@@ -205,11 +275,27 @@ export default function AjouterScreen() {
         }
       }
 
+      if (photoUri && tacheId) {
+        try {
+          await envoyerPhotoTache(tacheId, photoUri);
+        } catch (photoError) {
+          console.log("Erreur envoi photo:", photoError);
+          Alert.alert(
+            "Attention",
+            "La tâche a été créée, mais l'envoi de la photo a échoué.",
+          );
+          navigation.goBack();
+          return;
+        }
+      }
+
       Alert.alert("Succès", "La tâche a été ajoutée avec succès !");
       navigation.goBack();
     } catch (error) {
       console.log(error);
       Alert.alert("Erreur", "Impossible d'ajouter la tâche.");
+    } finally {
+      setEnregistrement(false);
     }
   };
 
@@ -309,7 +395,23 @@ export default function AjouterScreen() {
             {chargementLieu ? (
               <ActivityIndicator size="small" color={COULEURS.primaire} />
             ) : (
-              <Text style={styles.texteBoutonLieu}>📍 Lieu actuel</Text>
+              <Text style={styles.texteBoutonLieu}>📍 Lieu</Text>
+            )}
+          </Pressable>
+          <Pressable
+            style={[
+              styles.boutonPhoto,
+              chargementPhoto && styles.boutonDesactive,
+            ]}
+            onPress={ouvrirChoixPhoto}
+            disabled={chargementPhoto}
+          >
+            {chargementPhoto ? (
+              <ActivityIndicator size="small" color={COULEURS.primaire} />
+            ) : (
+              <Text style={styles.texteBoutonLieu}>
+                {photoUri ? "✓ Photo" : "📷 Photo"}
+              </Text>
             )}
           </Pressable>
         </View>
@@ -321,8 +423,28 @@ export default function AjouterScreen() {
           </Text>
         )}
 
-        <Pressable style={styles.bouton} onPress={ajouterTache}>
-          <Text style={styles.texteBouton}>Enregistrer</Text>
+        {photoUri && (
+          <View style={styles.blocApercuPhoto}>
+            <Image source={{ uri: photoUri }} style={styles.apercuPhoto} />
+            <Pressable
+              style={styles.boutonRetirerPhoto}
+              onPress={() => setPhotoUri(null)}
+            >
+              <Text style={styles.texteRetirerPhoto}>Retirer la photo</Text>
+            </Pressable>
+          </View>
+        )}
+
+        <Pressable
+          style={[styles.bouton, enregistrement && styles.boutonDesactive]}
+          onPress={ajouterTache}
+          disabled={enregistrement || chargementPhoto}
+        >
+          {enregistrement ? (
+            <ActivityIndicator size="small" color="#fff" />
+          ) : (
+            <Text style={styles.texteBouton}>Enregistrer</Text>
+          )}
         </Pressable>
       </ScrollView>
     </SafeAreaView>
@@ -371,12 +493,41 @@ const styles = StyleSheet.create({
   },
   boutonLieu: {
     backgroundColor: COULEURS.accent,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 14,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-    minWidth: 120,
+    minWidth: 78,
+  },
+  boutonPhoto: {
+    backgroundColor: COULEURS.accent,
+    paddingHorizontal: 12,
+    paddingVertical: 14,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    minWidth: 86,
+  },
+  blocApercuPhoto: {
+    marginBottom: 16,
+    gap: 8,
+  },
+  apercuPhoto: {
+    width: "100%",
+    height: 180,
+    borderRadius: 12,
+    backgroundColor: "#fff",
+  },
+  boutonRetirerPhoto: {
+    alignSelf: "flex-end",
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+  },
+  texteRetirerPhoto: {
+    color: "#D32F2F",
+    fontSize: 13,
+    fontWeight: "600",
   },
   boutonDesactive: {
     opacity: 0.7,

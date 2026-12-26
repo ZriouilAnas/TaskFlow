@@ -12,10 +12,12 @@ export type AccueilStackParamList = {
     id: string;
     titre?: string;
     categorie?: string;
+    categorie_id?: number;
     description?: string;
     terminee?: boolean;
     priorite?: string;
     lieu?: string | null;
+    address?: string | null;
     latitude?: number | string | null;
     longitude?: number | string | null;
     date_echeance?: string | null;
@@ -27,9 +29,11 @@ export type AccueilStackParamList = {
       titre: string;
       description: string;
       categorie: string;
+      categorie_id?: number;
       terminee: boolean;
       priorite: string;
       lieu?: string | null;
+      address?: string | null;
       latitude?: number | string | null;
       longitude?: number | string | null;
       date_echeance?: string | null;

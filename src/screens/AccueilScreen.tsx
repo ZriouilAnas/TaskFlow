@@ -32,6 +32,7 @@ export interface Tache {
   id: string;
   titre: string;
   categorie: string;
+  categorie_id?: number;
   description: string;
   terminee: boolean;
   priorite: string;
@@ -175,10 +176,12 @@ const { notification } = usePushNotifications();
                   id: item.id,
                   titre: item.titre,
                   categorie: item.categorie,
+                  categorie_id: item.categorie_id,
                   description: item.description,
                   terminee: item.terminee,
                   priorite: item.priorite,
-                  lieu: item.lieu,
+                  lieu: item.lieu ?? item.address,
+                  address: item.address ?? item.lieu,
                   latitude: item.latitude,
                   longitude: item.longitude,
                   date_echeance: item.date_echeance,

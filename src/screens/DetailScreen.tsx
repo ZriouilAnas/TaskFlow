@@ -1,11 +1,9 @@
-import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
-import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Image,
+  Linking,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -13,12 +11,8 @@ import {
   Text,
   View,
 } from "react-native";
-import { envoyerPhotoTache } from "../services/api";
-import {
-  demanderPermissionCamera,
-  demanderPermissionGalerie,
-  demanderPermissionPosition,
-} from "../services/permissions";
+import { modifierTache } from "../services/api";
+import { demanderPermissionPosition } from "../services/permissions";
 import { COULEURS } from "../styles/couleurs";
 
 type DetailScreenProps = {
@@ -28,16 +22,23 @@ type DetailScreenProps = {
       id?: string;
       titre?: string;
       categorie?: string;
+      categorie_id?: number;
       description?: string;
       terminee?: boolean;
       priorite?: string;
       lieu?: string | null;
+      address?: string | null;
       latitude?: number | string | null;
       longitude?: number | string | null;
       photo?: string | null;
     };
   };
 };
+
+interface Coordonnees {
+  latitude: number;
+  longitude: number;
+}
 
 const calculerDistanceKm = (
   lat1: number,
@@ -74,18 +75,100 @@ const parserCoordonnee = (valeur?: number | string | null): number | null => {
   return Number.isFinite(num) ? num : null;
 };
 
+const formaterAdresse = (
+  adresse: Location.LocationGeocodedAddress | undefined,
+  coords: Coordonnees,
+): string => {
+  if (!adresse) {
+    return `${coords.latitude.toFixed(4)}, ${coords.longitude.toFixed(4)}`;
+  }
+
+  if (adresse.formattedAddress) {
+    return adresse.formattedAddress;
+  }
+
+  const rue = [adresse.streetNumber, adresse.street].filter(Boolean).join(" ");
+  const ville = [adresse.postalCode, adresse.city].filter(Boolean).join(" ");
+  const morceaux = [rue, ville].filter(Boolean);
+
+  if (morceaux.length > 0) {
+    return morceaux.join(", ");
+  }
+
+  return (
+    adresse.name ||
+    `${coords.latitude.toFixed(4)}, ${coords.longitude.toFixed(4)}`
+  );
+};
+
+function ApercuCarte({
+  coords,
+  onPress,
+}: {
+  coords: Coordonnees | null;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      style={styles.carteConteneur}
+      onPress={onPress}
+      disabled={!coords}
+      accessibilityRole="button"
+      accessibilityLabel="Ouvrir le lieu sur la carte"
+    >
+      <View style={styles.grilleLigne}>
+        <View style={styles.blocCarte}>
+          <View style={styles.bandeClair} />
+          <View style={styles.bandeFonce} />
+          <View style={styles.bandeClair} />
+          <View style={styles.bandeFonce} />
+        </View>
+        <View style={styles.blocCarte}>
+          <View style={styles.bandeClair} />
+          <View style={styles.bandeFonce} />
+          <View style={styles.bandeClair} />
+          <View style={styles.bandeFonce} />
+        </View>
+      </View>
+
+      <View style={styles.grilleLigne}>
+        <View style={styles.blocCarte}>
+          <View style={styles.bandeFonce} />
+          <View style={styles.bandeClair} />
+          <View style={styles.bandeFonce} />
+          <View style={styles.bandeClair} />
+        </View>
+        <View style={styles.blocCarte}>
+          <View style={styles.bandeFonce} />
+          <View style={styles.bandeClair} />
+          <View style={styles.bandeFonce} />
+          <View style={styles.bandeClair} />
+        </View>
+      </View>
+
+      <View style={styles.epingleConteneur} pointerEvents="none">
+        <View style={styles.epingleTete}>
+          <View style={styles.epingleReflet} />
+        </View>
+        <View style={styles.epinglePointe} />
+      </View>
+    </Pressable>
+  );
+}
+
 export default function DetailScreen({ route, navigation }: DetailScreenProps) {
   const tache = route.params;
-  const [adresse, setAdresse] = useState<string>(tache?.lieu?.trim() || "");
+  const adresseInitiale = (tache?.address ?? tache?.lieu ?? "").trim();
+
+  const [adresse, setAdresse] = useState<string>(adresseInitiale);
+  const [coords, setCoords] = useState<Coordonnees | null>(() => {
+    const lat = parserCoordonnee(tache?.latitude);
+    const lon = parserCoordonnee(tache?.longitude);
+    return lat !== null && lon !== null ? { latitude: lat, longitude: lon } : null;
+  });
   const [distance, setDistance] = useState<string | null>(null);
   const [chargementDistance, setChargementDistance] = useState(false);
-  const [photoUri, setPhotoUri] = useState<string | null>(null);
-  const [chargementPhoto, setChargementPhoto] = useState(false);
-
-useEffect(() => {
-  console.log("DETAIL SCREEN MOUNTED");
-  console.log("TASK ID:", route.params?.id);
-}, []);
+  const [chargementPosition, setChargementPosition] = useState(false);
 
   useEffect(() => {
     let actif = true;
@@ -93,10 +176,15 @@ useEffect(() => {
     const chargerLocalisationEtDistance = async () => {
       const latParam = parserCoordonnee(tache?.latitude);
       const lonParam = parserCoordonnee(tache?.longitude);
-      const lieuParam = tache?.lieu?.trim() || "";
+      const lieuParam = (tache?.address ?? tache?.lieu ?? "").trim();
 
       if (actif) {
         setAdresse(lieuParam);
+        setCoords(
+          latParam !== null && lonParam !== null
+            ? { latitude: latParam, longitude: lonParam }
+            : null,
+        );
       }
 
       if (latParam === null && lonParam === null && !lieuParam) {
@@ -119,36 +207,29 @@ useEffect(() => {
         let cibleLat = latParam;
         let cibleLon = lonParam;
 
-        // If only a text address was saved, try geocoding it on device to compute distance.
         if ((cibleLat === null || cibleLon === null) && lieuParam) {
           const geocodes = await Location.geocodeAsync(lieuParam);
           if (geocodes.length > 0) {
             cibleLat = geocodes[0].latitude;
             cibleLon = geocodes[0].longitude;
+            if (actif) {
+              setCoords({ latitude: cibleLat, longitude: cibleLon });
+            }
           }
         }
 
-        // If coordinates were saved without an address string, reverse-geocode for display.
         if (!lieuParam && cibleLat !== null && cibleLon !== null) {
           const adresses = await Location.reverseGeocodeAsync({
             latitude: cibleLat,
             longitude: cibleLon,
           });
-          const premiere = adresses[0];
-          if (premiere && actif) {
-            const rue = [premiere.streetNumber, premiere.street]
-              .filter(Boolean)
-              .join(" ");
-            const texteAdresse =
-              premiere.formattedAddress ||
-              [rue, premiere.postalCode, premiere.city, premiere.country]
-                .filter(Boolean)
-                .join(", ") ||
-              premiere.name ||
-              "";
-            if (texteAdresse) {
-              setAdresse(texteAdresse);
-            }
+          if (adresses[0] && actif) {
+            setAdresse(
+              formaterAdresse(adresses[0], {
+                latitude: cibleLat,
+                longitude: cibleLon,
+              }),
+            );
           }
         }
 
@@ -190,85 +271,139 @@ useEffect(() => {
     return () => {
       actif = false;
     };
-  }, [tache?.latitude, tache?.longitude, tache?.lieu]);
+  }, [tache?.latitude, tache?.longitude, tache?.lieu, tache?.address]);
 
-  const compresserEtEnvoyerPhoto = async (uriSource: string) => {
-    if (!tache?.id) {
-      Alert.alert("Erreur", "Identifiant de tâche manquant.");
-      return;
-    }
-
-    const contexte = ImageManipulator.manipulate(uriSource).resize({
-      width: 1280,
-    });
-    const imageRef = await contexte.renderAsync();
-    const imageCompressee = await imageRef.saveAsync({
-      compress: 0.7,
-      format: SaveFormat.JPEG,
-    });
-
-    setPhotoUri(imageCompressee.uri);
-    await envoyerPhotoTache(tache.id, imageCompressee.uri);
-    Alert.alert("Succès", "La photo a été envoyée avec succès !");
-  };
-
-  const gererSelectionPhoto = async (source: "camera" | "galerie") => {
+  const utiliserPositionActuelle = async () => {
     try {
-      const accorde =
-        source === "camera"
-          ? await demanderPermissionCamera()
-          : await demanderPermissionGalerie();
+      setChargementPosition(true);
+      const accorde = await demanderPermissionPosition();
       if (!accorde) {
         return;
       }
 
-      const options: ImagePicker.ImagePickerOptions = {
-        mediaTypes: ["images"],
-        allowsEditing: true,
-        quality: 0.7,
+      const loc = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      const nouvellesCoords: Coordonnees = {
+        latitude: loc.coords.latitude,
+        longitude: loc.coords.longitude,
       };
+      setCoords(nouvellesCoords);
+      setDistance("0 m");
 
-      const resultat =
-        source === "camera"
-          ? await ImagePicker.launchCameraAsync(options)
-          : await ImagePicker.launchImageLibraryAsync(options);
+      const adresses = await Location.reverseGeocodeAsync(nouvellesCoords);
+      const nouvelleAdresse = formaterAdresse(adresses[0], nouvellesCoords);
+      setAdresse(nouvelleAdresse);
 
-      if (resultat.canceled || !resultat.assets?.[0]?.uri) {
-        return;
+      if (tache?.id && tache?.categorie_id !== undefined) {
+        await modifierTache(tache.id, {
+          titre: tache.titre ?? "",
+          description: tache.description ?? "",
+          categorie_id: tache.categorie_id,
+          terminee: tache.terminee ? 1 : 0,
+          priorite: tache.priorite ?? "normale",
+          latitude: nouvellesCoords.latitude,
+          longitude: nouvellesCoords.longitude,
+          address: nouvelleAdresse,
+          photo: tache.photo ?? null,
+        });
       }
-
-      setChargementPhoto(true);
-      await compresserEtEnvoyerPhoto(resultat.assets[0].uri);
     } catch (error) {
-      console.log("Erreur envoi photo:", error);
-      Alert.alert("Erreur", "Impossible de compresser ou d'envoyer la photo.");
+      console.log("Erreur mise à jour position:", error);
+      Alert.alert(
+        "Erreur",
+        "Impossible de récupérer ou d'enregistrer votre position actuelle.",
+      );
     } finally {
-      setChargementPhoto(false);
+      setChargementPosition(false);
     }
+  };
+
+  const ouvrirSurCarte = () => {
+    if (!coords) {
+      return;
+    }
+    const url = `https://www.google.com/maps/search/?api=1&query=${coords.latitude},${coords.longitude}`;
+    Linking.openURL(url).catch(() => {
+      Alert.alert("Erreur", "Impossible d'ouvrir l'application de carte.");
+    });
   };
 
   const onModifier = () => {
     navigation.navigate("Modifier", {
-      tache: tache,
+      tache: {
+        ...tache,
+        address: adresse || tache?.address || null,
+        latitude: coords?.latitude ?? tache?.latitude ?? null,
+        longitude: coords?.longitude ?? tache?.longitude ?? null,
+      },
     });
   };
+
+  const texteCoords = coords
+    ? `${coords.latitude.toFixed(4)}, ${coords.longitude.toFixed(4)}`
+    : null;
+  const texteDistance = distance
+    ? distance === "Permission refusée" || distance === "Indisponible"
+      ? distance
+      : `à ${distance} de vous`
+    : null;
+  const ligneMeta = [texteCoords, texteDistance].filter(Boolean).join(" · ");
 
   return (
     <SafeAreaView style={styles.ecran}>
       <ScrollView contentContainerStyle={styles.contenu}>
-        <Text style={styles.titre}>Détail de la tâche</Text>
+        <Text style={styles.titre}>
+          {tache?.titre ?? "Aucune tâche sélectionnée"}
+        </Text>
 
-        <View style={styles.carte}>
-          <Text style={styles.label}>Titre</Text>
-          <Text style={styles.valeur}>
-            {tache?.titre ?? "Aucune tâche sélectionnée"}
+        {!!tache?.categorie && (
+          <View style={styles.badgeCategorie}>
+            <Text style={styles.texteBadgeCategorie}>{tache.categorie}</Text>
+          </View>
+        )}
+
+        <View style={styles.carteLieu}>
+          <Text style={styles.titreSectionLieu}>📍 Lieu</Text>
+
+          <Text style={styles.texteAdresse}>
+            {adresse || "Aucun lieu renseigné"}
           </Text>
 
-          <Text style={styles.label}>Catégorie</Text>
-          <Text style={styles.valeur}>{tache?.categorie ?? "-"}</Text>
+          {chargementDistance ? (
+            <View style={styles.ligneMetaChargement}>
+              <ActivityIndicator size="small" color={COULEURS.muted} />
+              <Text style={styles.texteMeta}>Calcul de la distance...</Text>
+            </View>
+          ) : ligneMeta ? (
+            <Text style={styles.texteMeta}>{ligneMeta}</Text>
+          ) : null}
 
+          <View style={styles.margeCarte}>
+            <ApercuCarte coords={coords} onPress={ouvrirSurCarte} />
+          </View>
+        </View>
+
+        <Pressable
+          style={[
+            styles.boutonPosition,
+            chargementPosition && styles.boutonDesactive,
+          ]}
+          onPress={utiliserPositionActuelle}
+          disabled={chargementPosition}
+        >
+          {chargementPosition ? (
+            <ActivityIndicator size="small" color="#FFFFFF" />
+          ) : (
+            <Text style={styles.texteBoutonPosition}>
+              Utiliser ma position actuelle
+            </Text>
+          )}
+        </Pressable>
+
+        <View style={styles.carteInfos}>
           <Text style={styles.label}>Description</Text>
-          <Text style={styles.valeur}>{tache?.description ?? "-"}</Text>
+          <Text style={styles.valeur}>{tache?.description || "-"}</Text>
 
           <Text style={styles.label}>Statut</Text>
           <Text style={styles.valeur}>
@@ -276,72 +411,11 @@ useEffect(() => {
           </Text>
 
           <Text style={styles.label}>Priorité</Text>
-          <Text style={styles.valeur}>{tache?.priorite ?? "-"}</Text>
-
-          <Text style={styles.label}>Adresse</Text>
-          <Text style={styles.valeur}>{adresse || "-"}</Text>
-
-          <Text style={styles.label}>Distance</Text>
-          {chargementDistance ? (
-            <View style={styles.ligneDistance}>
-              <ActivityIndicator size="small" color={COULEURS.primaire} />
-              <Text style={styles.texteChargement}>Calcul en cours...</Text>
-            </View>
-          ) : (
-            <Text style={styles.valeur}>{distance ?? "-"}</Text>
-          )}
-          <Image
-            source={{
-              uri:
-                "http://10.209.221.119:3000" + tache?.photo ||
-                "https://via.placeholder.com/150?text=Pas+de+photo",
-            }}
-            style={styles.apercuPhoto}
-          />
-
-          {photoUri && (
-            <View style={styles.blocApercuPhoto}>
-              <Text style={styles.label}>Photo</Text>
-              <Image source={{ uri: photoUri }} style={styles.apercuPhoto} />
-            </View>
-          )}
+          <Text style={styles.valeur}>{tache?.priorite || "-"}</Text>
         </View>
 
-        <View style={styles.ligneBoutonsPhoto}>
-          <Pressable
-            style={[
-              styles.boutonPhoto,
-              chargementPhoto && styles.boutonDesactive,
-            ]}
-            onPress={() => gererSelectionPhoto("camera")}
-            disabled={chargementPhoto}
-          >
-            <Text style={styles.texteBoutonPhoto}>📷 Prendre une photo</Text>
-          </Pressable>
-
-          <Pressable
-            style={[
-              styles.boutonPhoto,
-              chargementPhoto && styles.boutonDesactive,
-            ]}
-            onPress={() => gererSelectionPhoto("galerie")}
-            disabled={chargementPhoto}
-          >
-            <Text style={styles.texteBoutonPhoto}>🖼️ Choisir une photo</Text>
-          </Pressable>
-        </View>
-
-        {chargementPhoto && (
-          <View style={styles.ligneChargementPhoto}>
-            <ActivityIndicator size="small" color={COULEURS.primaire} />
-            <Text style={styles.texteChargement}>
-              Compression et envoi de la photo...
-            </Text>
-          </View>
-        )}
-
-        <Pressable style={styles.bouton} onPress={onModifier}>
-          <Text style={styles.texteBouton}>Modifier</Text>
+        <Pressable style={styles.boutonModifier} onPress={onModifier}>
+          <Text style={styles.texteBoutonModifier}>Modifier</Text>
         </Pressable>
       </ScrollView>
     </SafeAreaView>
@@ -355,88 +429,165 @@ const styles = StyleSheet.create({
   },
   contenu: {
     flexGrow: 1,
-    padding: 24,
+    paddingHorizontal: 20,
+    paddingTop: 24,
+    paddingBottom: 32,
   },
   titre: {
     fontSize: 28,
-    fontWeight: "bold",
-    color: COULEURS.primaire,
-    marginBottom: 24,
+    fontWeight: "700",
+    color: "#111111",
+    marginBottom: 8,
   },
-  carte: {
-    backgroundColor: "#fff",
-    borderRadius: 16,
-    padding: 20,
-    gap: 8,
+  badgeCategorie: {
+    alignSelf: "flex-start",
+    backgroundColor: "#6DD0E1",
+    paddingHorizontal: 14,
+    paddingVertical: 5,
+    borderRadius: 999,
+    marginBottom: 18,
   },
-  label: {
-    fontSize: 14,
-    color: COULEURS.muted,
-    marginTop: 12,
-  },
-  valeur: {
-    fontSize: 18,
-    color: COULEURS.texte,
+  texteBadgeCategorie: {
+    color: "#1D3C45",
+    fontSize: 13,
     fontWeight: "600",
   },
-  ligneDistance: {
+  carteLieu: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 18,
+    padding: 18,
+    shadowColor: "#000",
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  titreSectionLieu: {
+    fontSize: 17,
+    fontWeight: "700",
+    color: "#111111",
+    marginBottom: 10,
+  },
+  texteAdresse: {
+    fontSize: 16,
+    lineHeight: 22,
+    color: "#1C1C1E",
+    marginBottom: 6,
+  },
+  texteMeta: {
+    fontSize: 13.5,
+    color: "#8E8E93",
+  },
+  ligneMetaChargement: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
   },
-  texteChargement: {
-    fontSize: 15,
-    color: COULEURS.muted,
+  margeCarte: {
+    marginTop: 14,
   },
-  blocApercuPhoto: {
-    marginTop: 8,
-    gap: 8,
-  },
-  apercuPhoto: {
-    width: "100%",
-    height: 200,
+  carteConteneur: {
+    height: 152,
     borderRadius: 12,
-    backgroundColor: COULEURS.fond,
+    backgroundColor: "#FFFFFF",
+    overflow: "hidden",
+    justifyContent: "space-between",
+    gap: 12,
+    position: "relative",
   },
-  ligneBoutonsPhoto: {
+  grilleLigne: {
+    flex: 1,
     flexDirection: "row",
     gap: 12,
-    marginTop: 20,
   },
-  boutonPhoto: {
+  blocCarte: {
     flex: 1,
-    backgroundColor: COULEURS.accent,
-    paddingVertical: 14,
-    paddingHorizontal: 12,
+    borderRadius: 6,
+    overflow: "hidden",
+  },
+  bandeClair: {
+    flex: 1,
+    backgroundColor: "#F4F6F8",
+  },
+  bandeFonce: {
+    flex: 1,
+    backgroundColor: "#EAEEF2",
+  },
+  epingleConteneur: {
+    position: "absolute",
+    top: "50%",
+    left: "50%",
+    marginLeft: -10,
+    marginTop: -28,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  epingleTete: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: "#F04A38",
+    justifyContent: "flex-start",
+    alignItems: "flex-start",
+    paddingTop: 4,
+    paddingLeft: 4,
+  },
+  epingleReflet: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: "rgba(255,255,255,0.45)",
+  },
+  epinglePointe: {
+    width: 3,
+    height: 16,
+    backgroundColor: "#7FA1B3",
+    borderBottomLeftRadius: 2,
+    borderBottomRightRadius: 2,
+    marginTop: -2,
+  },
+  boutonPosition: {
+    marginTop: 16,
+    backgroundColor: "#3CA7B8",
+    paddingVertical: 15,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
+  },
+  texteBoutonPosition: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "600",
   },
   boutonDesactive: {
     opacity: 0.6,
   },
-  texteBoutonPhoto: {
-    color: COULEURS.primaire,
-    fontSize: 14,
+  carteInfos: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    padding: 18,
+    marginTop: 20,
+    gap: 6,
+  },
+  label: {
+    fontSize: 13,
+    color: COULEURS.muted,
+    marginTop: 10,
+  },
+  valeur: {
+    fontSize: 16,
+    color: COULEURS.texte,
     fontWeight: "600",
-    textAlign: "center",
   },
-  ligneChargementPhoto: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    marginTop: 12,
-  },
-  bouton: {
-    marginTop: 24,
+  boutonModifier: {
+    marginTop: 20,
     backgroundColor: COULEURS.primaire,
     paddingVertical: 14,
     borderRadius: 12,
     alignItems: "center",
   },
-  texteBouton: {
-    color: "#fff",
+  texteBoutonModifier: {
+    color: "#FFFFFF",
     fontSize: 16,
     fontWeight: "600",
   },
