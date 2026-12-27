@@ -9,8 +9,7 @@ export default function useOuvertureNotification() {
     const ouvrirDetail = (response: Notifications.NotificationResponse) => {
       const tacheId = response.notification.request.content.data?.tacheId;
       const tache: any = response.notification.request.content.data?.tache;
-      console.log("Notification opened avec tacheId:", tacheId);
-      if (tacheId) {
+      if (tacheId && tache?.titre) {
         alert(`Notification ouverte pour la tâche : ${tache.titre}`);
       }
     };

@@ -10,9 +10,13 @@ export type AppTabParamList = {
   Profil: undefined;
 };
 
+type AppNavigatorProps = {
+  onDeconnexion?: () => void;
+};
+
 const Tab = createBottomTabNavigator<AppTabParamList>();
 
-export default function AppNavigator() {
+export default function AppNavigator({ onDeconnexion }: AppNavigatorProps) {
   //useOuvertureNotification();
   usePushNotifications();
   return (
@@ -22,7 +26,9 @@ export default function AppNavigator() {
         component={AccueilStack}
         options={{ headerShown: false }}
       />
-      <Tab.Screen name="Profil" component={ProfilScreen} />
+      <Tab.Screen name="Profil">
+        {() => <ProfilScreen onDeconnexion={onDeconnexion} />}
+      </Tab.Screen>
     </Tab.Navigator>
   );
 }

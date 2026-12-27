@@ -81,7 +81,7 @@ export default function ModifierScreen({ route, navigation }: any) {
   const { tache } = route.params;
 
   const [categories, setCategories] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [chargementCategories, setChargementCategories] = useState(false);
   const [visible, setVisible] = useState(false);
 
   const [categorie, setCategorie] = useState<any | null>(() => {
@@ -113,17 +113,17 @@ export default function ModifierScreen({ route, navigation }: any) {
   const [chargementPhoto, setChargementPhoto] = useState(false);
   const [enregistrement, setEnregistrement] = useState(false);
 
-  const handleOpenCategories = async () => {
+  const ouvrirCategories = async () => {
     setVisible(true);
 
     try {
-      setLoading(true);
+      setChargementCategories(true);
       const data = await getCategories();
       setCategories(data);
     } catch (error) {
       console.error(error);
     } finally {
-      setLoading(false);
+      setChargementCategories(false);
     }
   };
 
@@ -146,8 +146,7 @@ export default function ModifierScreen({ route, navigation }: any) {
 
       const adresses = await Location.reverseGeocodeAsync(coords);
       setLieu(formaterAdresse(adresses[0], coords));
-    } catch (error) {
-      console.log("Erreur récupération lieu:", error);
+    } catch {
       Alert.alert("Erreur", "Impossible de récupérer votre position actuelle.");
     } finally {
       setChargementLieu(false);
@@ -190,8 +189,7 @@ export default function ModifierScreen({ route, navigation }: any) {
       });
 
       setNouvellePhotoUri(imageCompressee.uri);
-    } catch (error) {
-      console.log("Erreur sélection photo:", error);
+    } catch {
       Alert.alert("Erreur", "Impossible de sélectionner ou compresser la photo.");
     } finally {
       setChargementPhoto(false);
@@ -240,8 +238,7 @@ export default function ModifierScreen({ route, navigation }: any) {
       if (nouvellePhotoUri) {
         try {
           await envoyerPhotoTache(tache.id, nouvellePhotoUri);
-        } catch (photoError) {
-          console.log("Erreur envoi photo:", photoError);
+        } catch {
           Alert.alert(
             "Attention",
             "La tâche a été modifiée, mais l'envoi de la nouvelle photo a échoué.",
@@ -261,8 +258,7 @@ export default function ModifierScreen({ route, navigation }: any) {
           onPress: () => navigation.goBack(),
         },
       ]);
-    } catch (error) {
-      console.log(error);
+    } catch {
       Alert.alert("Erreur", "Impossible de modifier la tâche");
     } finally {
       setEnregistrement(false);
@@ -292,8 +288,8 @@ export default function ModifierScreen({ route, navigation }: any) {
         />
 
         <View style={{ padding: 20 }}>
-          <Pressable style={styles.dropdown} onPress={handleOpenCategories}>
-            <Text>{categorie?.nom || "Select category"}</Text>
+          <Pressable style={styles.dropdown} onPress={ouvrirCategories}>
+            <Text>{categorie?.nom || "Choisir une catégorie"}</Text>
             <Text>▼</Text>
           </Pressable>
 
@@ -305,7 +301,7 @@ export default function ModifierScreen({ route, navigation }: any) {
           >
             <Pressable style={styles.overlay} onPress={() => setVisible(false)}>
               <View style={styles.modal}>
-                {loading ? (
+                {chargementCategories ? (
                   <ActivityIndicator
                     style={{ padding: 20 }}
                     size="small"

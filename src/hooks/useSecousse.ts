@@ -44,8 +44,8 @@ export function useSecousse(onSecousse: () => void, actif = true) {
             }
           }
         });
-      } catch (error) {
-        console.log('Erreur capteur accéléromètre:', error);
+      } catch {
+        // Accéléromètre indisponible
       }
     };
 

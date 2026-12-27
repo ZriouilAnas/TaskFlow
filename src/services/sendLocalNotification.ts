@@ -18,7 +18,6 @@ export async function sendLocalNotification(
   }
 
   if (finalStatus !== "granted") {
-    console.log("Notification permission not granted");
     return;
   }
 

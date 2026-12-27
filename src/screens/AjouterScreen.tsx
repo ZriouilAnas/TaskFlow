@@ -112,7 +112,7 @@ export default function AjouterScreen() {
   const navigation = useNavigation();
 
   const [categories, setCategories] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [chargementCategories, setChargementCategories] = useState(false);
   const [visible, setVisible] = useState(false);
   const [categorie, setCategorie] = useState<any | null>(null);
 
@@ -129,18 +129,17 @@ export default function AjouterScreen() {
   const [chargementPhoto, setChargementPhoto] = useState(false);
   const [enregistrement, setEnregistrement] = useState(false);
 
-  const handleOpenCategories = async () => {
+  const ouvrirCategories = async () => {
     setVisible(true);
 
     try {
-      setLoading(true);
-
+      setChargementCategories(true);
       const data = await getCategories();
       setCategories(data);
     } catch (error) {
       console.error(error);
     } finally {
-      setLoading(false);
+      setChargementCategories(false);
     }
   };
 
@@ -163,8 +162,7 @@ export default function AjouterScreen() {
 
       const adresses = await Location.reverseGeocodeAsync(coords);
       setLieu(formaterAdresse(adresses[0], coords));
-    } catch (error) {
-      console.log("Erreur récupération lieu:", error);
+    } catch {
       Alert.alert("Erreur", "Impossible de récupérer votre position actuelle.");
     } finally {
       setChargementLieu(false);
@@ -207,8 +205,7 @@ export default function AjouterScreen() {
       });
 
       setPhotoUri(imageCompressee.uri);
-    } catch (error) {
-      console.log("Erreur sélection photo:", error);
+    } catch {
       Alert.alert("Erreur", "Impossible de sélectionner ou compresser la photo.");
     } finally {
       setChargementPhoto(false);
@@ -270,16 +267,15 @@ export default function AjouterScreen() {
             titre,
             date_echeance: dateEcheanceIso,
           });
-        } catch (notifError) {
-          console.log("Erreur planification rappel:", notifError);
+        } catch {
+          // La tâche est créée même si la planification du rappel échoue
         }
       }
 
       if (photoUri && tacheId) {
         try {
           await envoyerPhotoTache(tacheId, photoUri);
-        } catch (photoError) {
-          console.log("Erreur envoi photo:", photoError);
+        } catch {
           Alert.alert(
             "Attention",
             "La tâche a été créée, mais l'envoi de la photo a échoué.",
@@ -291,8 +287,7 @@ export default function AjouterScreen() {
 
       Alert.alert("Succès", "La tâche a été ajoutée avec succès !");
       navigation.goBack();
-    } catch (error) {
-      console.log(error);
+    } catch {
       Alert.alert("Erreur", "Impossible d'ajouter la tâche.");
     } finally {
       setEnregistrement(false);
@@ -319,8 +314,8 @@ export default function AjouterScreen() {
         />
 
         <View style={{ padding: 20 }}>
-          <Pressable style={styles.dropdown} onPress={handleOpenCategories}>
-            <Text>{categorie?.nom || "Select category"}</Text>
+          <Pressable style={styles.dropdown} onPress={ouvrirCategories}>
+            <Text>{categorie?.nom || "Choisir une catégorie"}</Text>
             <Text>▼</Text>
           </Pressable>
 
@@ -332,21 +327,29 @@ export default function AjouterScreen() {
           >
             <Pressable style={styles.overlay} onPress={() => setVisible(false)}>
               <View style={styles.modal}>
-                <FlatList
-                  data={categories}
-                  keyExtractor={(item) => item.id.toString()}
-                  renderItem={({ item }) => (
-                    <Pressable
-                      style={styles.option}
-                      onPress={() => {
-                        setCategorie(item);
-                        setVisible(false);
-                      }}
-                    >
-                      <Text>{item.nom}</Text>
-                    </Pressable>
-                  )}
-                />
+                {chargementCategories ? (
+                  <ActivityIndicator
+                    style={{ padding: 20 }}
+                    size="small"
+                    color={COULEURS.primaire}
+                  />
+                ) : (
+                  <FlatList
+                    data={categories}
+                    keyExtractor={(item) => item.id.toString()}
+                    renderItem={({ item }) => (
+                      <Pressable
+                        style={styles.option}
+                        onPress={() => {
+                          setCategorie(item);
+                          setVisible(false);
+                        }}
+                      >
+                        <Text>{item.nom}</Text>
+                      </Pressable>
+                    )}
+                  />
+                )}
               </View>
             </Pressable>
           </Modal>

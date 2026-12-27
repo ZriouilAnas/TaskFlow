@@ -254,8 +254,7 @@ export default function DetailScreen({ route, navigation }: DetailScreenProps) {
         if (actif) {
           setDistance(formaterDistance(km));
         }
-      } catch (error) {
-        console.log("Erreur calcul distance:", error);
+      } catch {
         if (actif) {
           setDistance("Indisponible");
         }
@@ -308,8 +307,7 @@ export default function DetailScreen({ route, navigation }: DetailScreenProps) {
           photo: tache.photo ?? null,
         });
       }
-    } catch (error) {
-      console.log("Erreur mise à jour position:", error);
+    } catch {
       Alert.alert(
         "Erreur",
         "Impossible de récupérer ou d'enregistrer votre position actuelle.",

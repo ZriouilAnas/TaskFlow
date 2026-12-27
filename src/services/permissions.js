@@ -33,8 +33,7 @@ const verifierOuDemanderPermission = async ({
     }
 
     return false;
-  } catch (error) {
-    console.log(`Erreur permission ${logLabel}:`, error);
+  } catch {
     Alert.alert(
       'Erreur',
       `Impossible de vérifier ou demander la permission (${logLabel}).`

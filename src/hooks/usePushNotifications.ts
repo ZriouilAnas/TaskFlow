@@ -28,100 +28,79 @@ export default function usePushNotifications(): NotificationState {
     useRef<Notifications.NotificationResponse | null>(null);
 
   useEffect(() => {
-    let isMounted = true;
+    let estMonte = true;
 
-    console.log("Notification hook mounted");
-
-    const handleNotificationResponse = (
+    const gererReponseNotification = (
       response: Notifications.NotificationResponse
     ) => {
-      if (!isMounted) return;
+      if (!estMonte) return;
 
       const requestId = response.notification.request.identifier;
 
-      // Prevent duplicate navigation.
+      // Évite la navigation en double.
       if (handledIds.current.has(requestId)) {
-        console.log("Notification already handled:", requestId);
         return;
       }
 
       const data = response.notification.request.content.data;
-
-      console.log("Notification data:", data);
 
       if (
         data?.screen !== "Detail" ||
         data?.id === undefined ||
         data?.id === null
       ) {
-        console.log("Invalid notification payload");
         return;
       }
 
       if (!navigationRef.isReady()) {
-        console.log("Navigation not ready, saving response");
         pendingResponse.current = response;
         return;
       }
-
-      const taskId = String(data.id);
 
       handledIds.current.add(requestId);
       pendingResponse.current = null;
 
       try {
-        console.log("Navigating to task:", taskId);
-
         navigationRef.navigate("Tâches", {
-            screen: "Accueil",
-            });
-
-            console.log("Navigated to Accueil");
-
-        console.log("Navigation dispatched");
+          screen: "Accueil",
+        });
       } catch (error) {
         handledIds.current.delete(requestId);
-        console.error("Navigation error:", error);
+        console.error("Erreur de navigation :", error);
       }
     };
 
-    // Listen for received notifications.
-    const receivedListener =
-      Notifications.addNotificationReceivedListener(
-        (receivedNotification) => {
-          if (isMounted) {
-            console.log("Notification received:", receivedNotification);
-            setNotification(receivedNotification);
-          }
+    const receivedListener = Notifications.addNotificationReceivedListener(
+      (receivedNotification) => {
+        if (estMonte) {
+          setNotification(receivedNotification);
         }
-      );
+      }
+    );
 
-    // Listen for notification taps.
     const responseListener =
       Notifications.addNotificationResponseReceivedListener(
-        handleNotificationResponse
+        gererReponseNotification
       );
 
-    // Handle notification taps when app was closed.
     Notifications.getLastNotificationResponseAsync()
       .then((response) => {
-        if (isMounted && response) {
-          handleNotificationResponse(response);
+        if (estMonte && response) {
+          gererReponseNotification(response);
         }
       })
       .catch((error) => {
-        console.error("Error getting notification response:", error);
+        console.error("Erreur lecture dernière notification :", error);
       });
 
-    // Process pending navigation when navigator becomes ready.
     const unsubscribe = navigationRef.addListener("state", () => {
       if (pendingResponse.current && navigationRef.isReady()) {
-        handleNotificationResponse(pendingResponse.current);
+        gererReponseNotification(pendingResponse.current);
       }
     });
 
     return () => {
-      isMounted = false;
+      estMonte = false;
 
       receivedListener.remove();
       responseListener.remove();

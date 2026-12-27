@@ -47,36 +47,33 @@ export interface Tache {
 
 export default function AccueilScreen() {
   const [taches, setTaches] = useState<Tache[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [chargement, setChargement] = useState(true);
+  const [erreur, setErreur] = useState<string | null>(null);
   const [bandeauRafraichie, setBandeauRafraichie] = useState(false);
   const timerBandeauRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isFocused = useIsFocused();
+  const estActif = useIsFocused();
 
-const { notification } = usePushNotifications();
+  usePushNotifications();
 
   const chargerTaches = useCallback(async () => {
     try {
-      setLoading(true);
-      setError(null);
-      // pour tester
-      await new Promise((resolve) => setTimeout(resolve, 800)); // Ajout d'un délai de 500 ms pour simuler le chargement
+      setChargement(true);
+      setErreur(null);
+      await new Promise((resolve) => setTimeout(resolve, 800));
       const data = await getTaches();
       const listeTaches = Array.isArray(data) ? data : (data?.taches ?? []);
       setTaches(listeTaches);
       return true;
-    } catch (err) {
-      console.log("Erreur:", err);
-      setError("Impossible de charger les tâches. Vérifiez votre connexion.");
+    } catch {
+      setErreur("Impossible de charger les tâches. Vérifiez votre connexion.");
       return false;
     } finally {
-      setLoading(false);
+      setChargement(false);
     }
   }, []);
 
   const rafraichirParSecousse = useCallback(async () => {
     const succes = await chargerTaches();
-    alert("Secousse détectée ! La liste des tâches a été rafraîchie.");
     if (!succes) {
       return;
     }
@@ -90,7 +87,7 @@ const { notification } = usePushNotifications();
     }, 2000);
   }, [chargerTaches]);
 
-  useSecousse(rafraichirParSecousse, isFocused);
+  useSecousse(rafraichirParSecousse, estActif);
   useTempsReel(setTaches);
 
   useEffect(() => {
@@ -107,16 +104,30 @@ const { notification } = usePushNotifications();
     }, [chargerTaches]),
   );
 
-  // Supprimer une tâche
-  const supprimer = async (id: string | number) => {
+  // Supprimer une tâche avec confirmation
+  const executerSuppression = async (id: string | number) => {
     try {
       await supprimerTache(id);
       await annulerRappel(id);
       chargerTaches();
-    } catch (err) {
-      console.log(err);
+    } catch {
       Alert.alert("Erreur", "Impossible de supprimer la tâche.");
     }
+  };
+
+  const confirmerSuppression = (id: string | number, titre: string) => {
+    Alert.alert(
+      `Êtes-vous sûr de supprimer ${titre} ?`,
+      `La tâche ${titre} avec l'id : ${id} sera définitivement supprimée.`,
+      [
+        { text: "Annuler", style: "cancel" },
+        {
+          text: "Supprimer",
+          style: "destructive",
+          onPress: () => executerSuppression(id),
+        },
+      ],
+    );
   };
 
   const navigation = useNavigation<NavigationProp>();
@@ -127,10 +138,6 @@ const { notification } = usePushNotifications();
         <Text style={styles.titreApp}>TaskFlow</Text>
         <Text style={styles.sousTitre}>Organisez vos tâches du quotidien</Text>
       </View>
-        {/* <Button
-        title="Send notification"
-        onPress={() => sendLocalNotification("5", "Acheter du pain")}
-      /> */}
 
       <Pressable
         onPress={() => navigation.navigate("Ajouter")}
@@ -145,15 +152,15 @@ const { notification } = usePushNotifications();
         </View>
       )}
 
-      {loading ? (
+      {chargement ? (
         <View style={styles.centreEtat}>
           <ActivityIndicator size="large" color={COULEURS.primaire} />
           <Text style={styles.texteEtat}>Chargement des tâches...</Text>
         </View>
-      ) : error ? (
+      ) : erreur ? (
         <View style={styles.centreEtat}>
           <Text style={styles.titreErreur}>Une erreur est survenue</Text>
-          <Text style={styles.texteErreur}>{error}</Text>
+          <Text style={styles.texteErreur}>{erreur}</Text>
           <Pressable style={styles.boutonReessayer} onPress={chargerTaches}>
             <Text style={styles.texteBoutonReessayer}>Réessayer</Text>
           </Pressable>
@@ -194,7 +201,7 @@ const { notification } = usePushNotifications();
                 categorie={item.categorie}
                 terminee={item.terminee}
                 priorite={item.priorite}
-                onSupprimer={() => supprimer(item.id)}
+                onSupprimer={() => confirmerSuppression(item.id, item.titre)}
               />
             </Pressable>
           )}

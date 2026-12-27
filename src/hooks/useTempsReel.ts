@@ -86,7 +86,6 @@ export function useTempsReel<T extends TacheTempsReel>(
                 : t
             );
           }
-          console.log('new tache via WEBSOCKET:' + nouvelleTache.titre + 'with id : ' + nouvelleTache.id)
           return [nouvelleTache, ...precedentes];
         });
         return;
@@ -101,7 +100,6 @@ export function useTempsReel<T extends TacheTempsReel>(
               : t
           )
         );
-        console.log('modifier tache via WEBSOCKET:' + tacheModifiee.titre + 'with id: ' + ' ' + tacheModifiee.id )
         return;
       }
 
@@ -114,7 +112,6 @@ export function useTempsReel<T extends TacheTempsReel>(
         setTaches((precedentes) =>
           precedentes.filter((t) => String(t.id) !== String(idSupprime))
         );
-        console.log('tache supprimer vias socket' + 'with id : ' + ' ' + idSupprime)
       }
     };
 
@@ -144,16 +141,13 @@ export function useTempsReel<T extends TacheTempsReel>(
           try {
             const data: EvenementWebSocket = JSON.parse(event.data);
             appliquerEvenement(data);
-          } catch (err) {
-            console.log('Message WebSocket invalide:', err);
+          } catch {
+            // Ignorer les messages WebSocket mal formés
           }
         };
 
-        ws.onerror = (err) => {
-          if (demonte) {
-            return;
-          }
-          console.log('Erreur WebSocket:', err);
+        ws.onerror = () => {
+          // La reconnexion est gérée par onclose
         };
 
         ws.onclose = () => {
@@ -164,8 +158,7 @@ export function useTempsReel<T extends TacheTempsReel>(
           wsRef.current = null;
           planifierReconnexion();
         };
-      } catch (err) {
-        console.log('Impossible de se connecter au WebSocket:', err);
+      } catch {
         planifierReconnexion();
       }
     };
